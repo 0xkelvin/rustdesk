@@ -1020,6 +1020,10 @@ pub fn main_get_option_sync(key: String) -> SyncReturn<String> {
     SyncReturn(get_option(key))
 }
 
+pub fn main_apply_lan_pin(server: String, pin: String) -> SyncReturn<String> {
+    SyncReturn(crate::ui_interface::apply_lan_pin(server, pin))
+}
+
 pub fn main_get_error() -> String {
     get_error()
 }

@@ -513,6 +513,42 @@ pub fn set_option(key: String, value: String) {
     }
 }
 
+pub fn apply_lan_pin(server: String, pin: String) -> String {
+    let resolved_server = crate::common::resolve_lan_server_input(&server);
+    if resolved_server.is_empty() {
+        return "ERR:Controller IP is required".to_owned();
+    }
+    let derived_key = crate::common::derive_lan_pub_key_from_pin(&pin);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let mut options = OPTIONS.lock().unwrap();
+        options.insert(
+            "custom-rendezvous-server".to_owned(),
+            resolved_server.clone(),
+        );
+        options.insert("relay-server".to_owned(), resolved_server.clone());
+        options.remove("api-server");
+        if derived_key.is_empty() {
+            options.remove("key");
+        } else {
+            options.insert("key".to_owned(), derived_key);
+        }
+        ipc::set_options(options.clone()).ok();
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _nat = crate::CheckTestNatType::new();
+        Config::set_option(
+            "custom-rendezvous-server".to_owned(),
+            resolved_server.clone(),
+        );
+        Config::set_option("relay-server".to_owned(), resolved_server.clone());
+        Config::set_option("api-server".to_owned(), String::new());
+        Config::set_option("key".to_owned(), derived_key);
+    }
+    resolved_server
+}
+
 #[inline]
 pub fn install_path() -> String {
     #[cfg(windows)]

@@ -53,6 +53,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
 
+  final _lanServerController = TextEditingController();
+  final _lanPinController = TextEditingController();
+  String _lanStatusText = '';
+  bool _lanStatusError = false;
+
   final GlobalKey _childKey = GlobalKey();
 
   @override
@@ -92,6 +97,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      buildLanControllerCard(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -174,6 +180,111 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               )
           ],
         ),
+      ),
+    );
+  }
+
+  void _applyLanController() {
+    final res = bind.mainApplyLanPin(
+      server: _lanServerController.text,
+      pin: _lanPinController.text,
+    );
+    if (res.startsWith('ERR:')) {
+      setState(() {
+        _lanStatusError = true;
+        _lanStatusText = res.substring(4);
+      });
+    } else {
+      _lanServerController.text = res;
+      setState(() {
+        _lanStatusError = false;
+        _lanStatusText = 'Server: $res';
+      });
+      showToast('LAN server set to $res');
+    }
+  }
+
+  Widget buildLanControllerCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(left: 14, right: 11, top: 14),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.wifi, size: 15, color: MyTheme.accent),
+              const SizedBox(width: 6),
+              Text(
+                'LAN Controller',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textTheme.titleLarge?.color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _lanServerController,
+            style: const TextStyle(fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              border: OutlineInputBorder(),
+              hintText: 'IP (e.g. 192.168.0.241)',
+              hintStyle: TextStyle(fontSize: 11),
+            ),
+            onSubmitted: (_) => _applyLanController(),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _lanPinController,
+            style: const TextStyle(fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              border: OutlineInputBorder(),
+              hintText: 'PIN (e.g. 849201)',
+              hintStyle: TextStyle(fontSize: 11),
+            ),
+            onSubmitted: (_) => _applyLanController(),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 28,
+            child: ElevatedButton(
+              onPressed: _applyLanController,
+              style: ElevatedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              child: const Text('Connect'),
+            ),
+          ),
+          if (_lanStatusText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _lanStatusText,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: _lanStatusError
+                      ? Colors.redAccent
+                      : theme.textTheme.titleLarge?.color?.withOpacity(0.65),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -716,6 +827,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    final savedLanServer =
+        bind.mainGetOptionSync(key: 'custom-rendezvous-server').trim();
+    if (savedLanServer.isNotEmpty) {
+      _lanServerController.text = savedLanServer;
+      _lanStatusText = 'Server: $savedLanServer';
+    }
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();
@@ -889,6 +1006,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   @override
   void dispose() {
+    _lanServerController.dispose();
+    _lanPinController.dispose();
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();

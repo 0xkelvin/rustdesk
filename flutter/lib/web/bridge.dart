@@ -822,6 +822,11 @@ class RustdeskImpl {
     return js.context.callMethod('getByName', ['option', key]);
   }
 
+  String mainApplyLanPin(
+      {required String server, required String pin, dynamic hint}) {
+    return "";
+  }
+
   Future<String> mainGetError({dynamic hint}) {
     throw UnimplementedError("mainGetError");
   }

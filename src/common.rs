@@ -1186,7 +1186,9 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
-    if option_env!("LAN_RENDEZVOUS_SERVER").map_or(false, |s| !s.trim().is_empty()) {
+    if option_env!("LAN_PORTABLE_MODE").is_some()
+        || option_env!("LAN_RENDEZVOUS_SERVER").map_or(false, |s| !s.trim().is_empty())
+    {
         return Ok(());
     }
     let (request, url) =
@@ -2518,19 +2520,89 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+pub fn derive_lan_pub_key_from_pin(pin: &str) -> String {
+    use hbb_common::sha2::{Digest, Sha256};
+    let pin = pin.trim();
+    if pin.is_empty() {
+        return String::new();
+    }
+    let domain = b"rustdesk-lan-pin-v1:";
+    let mut state = [0u8; 32];
+    {
+        let mut h = Sha256::new();
+        h.update(domain);
+        h.update(pin.as_bytes());
+        state.copy_from_slice(&h.finalize());
+    }
+    for _ in 0..100_000 {
+        let mut h = Sha256::new();
+        h.update(&state);
+        h.update(domain);
+        h.update(pin.as_bytes());
+        state.copy_from_slice(&h.finalize());
+    }
+    let seed = sign::Seed(state);
+    let (pk, _sk) = sign::keypair_from_seed(&seed);
+    encode64(pk)
+}
+
+pub fn resolve_lan_server_input(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    #[cfg(not(target_os = "ios"))]
+    if let Ok(octet) = trimmed.parse::<u8>() {
+        if octet >= 1 && octet <= 254 {
+            let mut fallback: Option<[u8; 4]> = None;
+            for iface in default_net::get_interfaces() {
+                for v4 in &iface.ipv4 {
+                    if v4.addr.is_loopback() {
+                        continue;
+                    }
+                    let o = v4.addr.octets();
+                    if o[0] == 192 && o[1] == 168 {
+                        return format!("{}.{}.{}.{}", o[0], o[1], o[2], octet);
+                    }
+                    if fallback.is_none()
+                        && (o[0] == 10 || (o[0] == 172 && (16..=31).contains(&o[1])))
+                    {
+                        fallback = Some(o);
+                    }
+                }
+            }
+            if let Some(o) = fallback {
+                return format!("{}.{}.{}.{}", o[0], o[1], o[2], octet);
+            }
+        }
+    }
+    trimmed.to_owned()
+}
+
 fn apply_lan_portable_defaults() {
-    let server = option_env!("LAN_RENDEZVOUS_SERVER").unwrap_or("").trim();
-    if server.is_empty() {
+    let is_lan_portable = option_env!("LAN_PORTABLE_MODE").is_some();
+    let compile_server = option_env!("LAN_RENDEZVOUS_SERVER").unwrap_or("").trim();
+    if !is_lan_portable && compile_server.is_empty() {
         return;
     }
-    *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = server.to_owned();
-    {
-        let mut overwrite = config::OVERWRITE_SETTINGS.write().unwrap();
-        overwrite.insert("custom-rendezvous-server".to_owned(), server.to_owned());
-        overwrite.insert("relay-server".to_owned(), server.to_owned());
+    // Never fall back to public rustdesk.com servers cached in CONFIG2.
+    let fallback_server = if !compile_server.is_empty() {
+        compile_server.to_owned()
+    } else {
+        "127.0.0.1:1".to_owned()
+    };
+    *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = fallback_server;
+
+    if !compile_server.is_empty() {
+        let mut defaults = config::DEFAULT_SETTINGS.write().unwrap();
+        defaults.insert(
+            "custom-rendezvous-server".to_owned(),
+            compile_server.to_owned(),
+        );
+        defaults.insert("relay-server".to_owned(), compile_server.to_owned());
         let key = option_env!("LAN_RS_PUB_KEY").unwrap_or("").trim();
         if !key.is_empty() {
-            overwrite.insert("key".to_owned(), key.to_owned());
+            defaults.insert("key".to_owned(), key.to_owned());
         }
     }
     {

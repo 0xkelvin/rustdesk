@@ -112,26 +112,22 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      - name: Configure hardcoded LAN server and key
+      - name: Configure LAN portable mode and remove public servers
         shell: bash
         env:
           INPUT_SERVER: ${{ inputs.server }}
           INPUT_KEY: ${{ inputs.key }}
-          SECRET_SERVER: ${{ secrets.LAN_RENDEZVOUS_SERVER }}
-          SECRET_KEY: ${{ secrets.LAN_RS_PUB_KEY }}
         run: |
-          SERVER="${INPUT_SERVER:-$SECRET_SERVER}"
-          KEY="${INPUT_KEY:-$SECRET_KEY}"
-          if [[ -z "$SERVER" || -z "$KEY" ]]; then
-            echo "::error::LAN_RENDEZVOUS_SERVER and LAN_RS_PUB_KEY secrets (or workflow inputs) must be set."
-            exit 1
-          fi
+          SERVER="${INPUT_SERVER:-}"
+          KEY="${INPUT_KEY:-}"
+          echo "LAN_PORTABLE_MODE=1" >> "$GITHUB_ENV"
           echo "LAN_RENDEZVOUS_SERVER=$SERVER" >> "$GITHUB_ENV"
           echo "LAN_RS_PUB_KEY=$KEY" >> "$GITHUB_ENV"
           python3 - "$SERVER" "$KEY" <<'PY'
           import pathlib, sys
 
-          server, key = sys.argv[1].strip(), sys.argv[2].strip()
+          server = sys.argv[1].strip() or "127.0.0.1:1"
+          key = sys.argv[2].strip()
           cfg_path = pathlib.Path("libs/hbb_common/src/config.rs")
           text = cfg_path.read_text(encoding="utf-8")
 
@@ -145,7 +141,7 @@ jobs:
 
           text = text.replace(old_server, new_server, 1).replace(old_key, new_key, 1)
           cfg_path.write_text(text, encoding="utf-8")
-          print("Patched libs/hbb_common/src/config.rs successfully.")
+          print(f"Patched libs/hbb_common/src/config.rs (fallback server={server}).")
           PY
 
       - name: Restore bridge files
@@ -256,13 +252,13 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-lan-${{ env.VERSION }}-x86_64-portable.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-lan-pin-${{ env.VERSION }}-x86_64-portable.exe
 
       - name: Upload single-file portable EXE
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdesk-lan-portable-x86_64-exe
-          path: ./SignOutput/rustdesk-lan-${{ env.VERSION }}-x86_64-portable.exe
+          name: rustdesk-lan-pin-portable-x86_64-exe
+          path: ./SignOutput/rustdesk-lan-pin-${{ env.VERSION }}-x86_64-portable.exe
           if-no-files-found: error
 
       - name: Upload unpacked portable folder
