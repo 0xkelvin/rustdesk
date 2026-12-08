@@ -1186,6 +1186,9 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    if option_env!("LAN_RENDEZVOUS_SERVER").map_or(false, |s| !s.trim().is_empty()) {
+        return Ok(());
+    }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();
@@ -2515,7 +2518,29 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+fn apply_lan_portable_defaults() {
+    let server = option_env!("LAN_RENDEZVOUS_SERVER").unwrap_or("").trim();
+    if server.is_empty() {
+        return;
+    }
+    *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = server.to_owned();
+    {
+        let mut overwrite = config::OVERWRITE_SETTINGS.write().unwrap();
+        overwrite.insert("custom-rendezvous-server".to_owned(), server.to_owned());
+        overwrite.insert("relay-server".to_owned(), server.to_owned());
+        let key = option_env!("LAN_RS_PUB_KEY").unwrap_or("").trim();
+        if !key.is_empty() {
+            overwrite.insert("key".to_owned(), key.to_owned());
+        }
+    }
+    {
+        let mut hard = config::HARD_SETTINGS.write().unwrap();
+        hard.insert("disable-installation".to_owned(), "Y".to_owned());
+    }
+}
+
 pub fn load_custom_client() {
+    apply_lan_portable_defaults();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
