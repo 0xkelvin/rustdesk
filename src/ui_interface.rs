@@ -549,6 +549,20 @@ pub fn apply_lan_pin(server: String, pin: String) -> String {
     resolved_server
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn apply_lan_controller_client_config(pub_key: &str) {
+    let mut options = OPTIONS.lock().unwrap();
+    options.insert("custom-rendezvous-server".to_owned(), "127.0.0.1".to_owned());
+    options.insert("relay-server".to_owned(), "127.0.0.1".to_owned());
+    options.remove("api-server");
+    if pub_key.trim().is_empty() {
+        options.remove("key");
+    } else {
+        options.insert("key".to_owned(), pub_key.trim().to_owned());
+    }
+    ipc::set_options(options.clone()).ok();
+}
+
 #[inline]
 pub fn install_path() -> String {
     #[cfg(windows)]

@@ -827,6 +827,15 @@ class RustdeskImpl {
     return "";
   }
 
+  bool mainIsLanControllerMode({dynamic hint}) {
+    return false;
+  }
+
+  Future<String> mainLanControllerAction(
+      {required String action, required String arg, dynamic hint}) async {
+    return "{}";
+  }
+
   Future<String> mainGetError({dynamic hint}) {
     throw UnimplementedError("mainGetError");
   }

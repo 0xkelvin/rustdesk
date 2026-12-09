@@ -1024,6 +1024,14 @@ pub fn main_apply_lan_pin(server: String, pin: String) -> SyncReturn<String> {
     SyncReturn(crate::ui_interface::apply_lan_pin(server, pin))
 }
 
+pub fn main_is_lan_controller_mode() -> SyncReturn<bool> {
+    SyncReturn(crate::common::is_lan_controller_mode())
+}
+
+pub fn main_lan_controller_action(action: String, arg: String) -> String {
+    crate::lan_controller::handle_action(&action, &arg)
+}
+
 pub fn main_get_error() -> String {
     get_error()
 }

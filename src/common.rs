@@ -2520,11 +2520,15 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
-pub fn derive_lan_pub_key_from_pin(pin: &str) -> String {
+pub fn is_lan_controller_mode() -> bool {
+    option_env!("LAN_CONTROLLER_MODE").is_some()
+}
+
+pub fn derive_lan_keypair_from_pin(pin: &str) -> (String, String) {
     use hbb_common::sha2::{Digest, Sha256};
     let pin = pin.trim();
     if pin.is_empty() {
-        return String::new();
+        return (String::new(), String::new());
     }
     let domain = b"rustdesk-lan-pin-v1:";
     let mut state = [0u8; 32];
@@ -2542,8 +2546,12 @@ pub fn derive_lan_pub_key_from_pin(pin: &str) -> String {
         state.copy_from_slice(&h.finalize());
     }
     let seed = sign::Seed(state);
-    let (pk, _sk) = sign::keypair_from_seed(&seed);
-    encode64(pk)
+    let (pk, sk) = sign::keypair_from_seed(&seed);
+    (encode64(pk), encode64(sk))
+}
+
+pub fn derive_lan_pub_key_from_pin(pin: &str) -> String {
+    derive_lan_keypair_from_pin(pin).0
 }
 
 pub fn resolve_lan_server_input(input: &str) -> String {
@@ -2580,20 +2588,30 @@ pub fn resolve_lan_server_input(input: &str) -> String {
 }
 
 fn apply_lan_portable_defaults() {
+    let is_lan_controller = is_lan_controller_mode();
     let is_lan_portable = option_env!("LAN_PORTABLE_MODE").is_some();
     let compile_server = option_env!("LAN_RENDEZVOUS_SERVER").unwrap_or("").trim();
-    if !is_lan_portable && compile_server.is_empty() {
+    if !is_lan_controller && !is_lan_portable && compile_server.is_empty() {
         return;
     }
     // Never fall back to public rustdesk.com servers cached in CONFIG2.
-    let fallback_server = if !compile_server.is_empty() {
+    let fallback_server = if is_lan_controller {
+        "127.0.0.1".to_owned()
+    } else if !compile_server.is_empty() {
         compile_server.to_owned()
     } else {
         "127.0.0.1:1".to_owned()
     };
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = fallback_server;
 
-    if !compile_server.is_empty() {
+    if is_lan_controller {
+        let mut defaults = config::DEFAULT_SETTINGS.write().unwrap();
+        defaults.insert(
+            "custom-rendezvous-server".to_owned(),
+            "127.0.0.1".to_owned(),
+        );
+        defaults.insert("relay-server".to_owned(), "127.0.0.1".to_owned());
+    } else if !compile_server.is_empty() {
         let mut defaults = config::DEFAULT_SETTINGS.write().unwrap();
         defaults.insert(
             "custom-rendezvous-server".to_owned(),

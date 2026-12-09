@@ -205,6 +205,9 @@ fn make_tray() -> hbb_common::ResultType<()> {
                         .unwrap()
                         .as_mut()
                         .map(|t| t.set_visible(false));
+                    if crate::common::is_lan_controller_mode() {
+                        crate::lan_controller::stop_server();
+                    }
                     if !crate::platform::uninstall_service(false, false) {
                         *control_flow = ControlFlow::Exit;
                     }
