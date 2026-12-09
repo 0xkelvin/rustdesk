@@ -407,28 +407,31 @@ class _LanControllerPageState extends State<LanControllerPage>
           height: 44,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [_accent, Color(0xFF6366F1)],
-            ),
             boxShadow: [
               BoxShadow(
-                color: _accent.withOpacity(0.28),
+                color: _accent.withOpacity(0.24),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: const Icon(Icons.hub_rounded, color: Colors.white, size: 24),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: Image.asset(
+              'assets/neo_icon.png',
+              width: 44,
+              height: 44,
+              fit: BoxFit.cover,
+            ),
+          ),
         ),
         const SizedBox(width: 14),
-        Expanded(
+        const Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
-                'LAN Controller',
+                'Neo Control',
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 21,
@@ -438,7 +441,7 @@ class _LanControllerPageState extends State<LanControllerPage>
               ),
               SizedBox(height: 2),
               Text(
-                'Private Local Remote Desktop Hub',
+                'Private LAN Remote Control  •  Built by Neo',
                 style: TextStyle(
                   color: _textSecondary,
                   fontSize: 12.5,
@@ -527,7 +530,7 @@ class _LanControllerPageState extends State<LanControllerPage>
         ),
         const SizedBox(width: 8),
         Tooltip(
-          message: 'Advanced RustDesk Settings',
+          message: 'Settings',
           child: InkWell(
             onTap: () => DesktopTabPage.onAddSetting(),
             borderRadius: BorderRadius.circular(10),
@@ -686,9 +689,9 @@ class _LanControllerPageState extends State<LanControllerPage>
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _buildHealthDot('ID Server (hbbs)', _hbbsAlive),
-                _buildHealthDot('Relay (hbbr)', _hbbrAlive),
-                _buildHealthDot('Local Client Ready', _clientReady),
+                _buildHealthDot('Discovery Service', _hbbsAlive),
+                _buildHealthDot('Relay Service', _hbbrAlive),
+                _buildHealthDot('Controller Ready', _clientReady),
                 if (_publicKey.isNotEmpty)
                   InkWell(
                     onTap: () => _copyText(_publicKey, 'Public Key'),

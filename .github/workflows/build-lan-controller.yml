@@ -213,7 +213,21 @@ jobs:
 
           text = text.replace(old_server, new_server, 1).replace(old_key, new_key, 1)
           cfg_path.write_text(text, encoding="utf-8")
-          print("Patched libs/hbb_common/src/config.rs for LAN controller mode.")
+          print("Patched libs/hbb_common/src/config.rs for Neo Control.")
+
+          rc_path = pathlib.Path("flutter/windows/runner/Runner.rc")
+          rc = rc_path.read_text(encoding="utf-8")
+          rc = rc.replace('"Purslane Tech Pte. Ltd."', '"Neo"')
+          rc = rc.replace('"RustDesk Remote Desktop"', '"Neo Control"')
+          rc = rc.replace('"ProductName", "RustDesk"', '"ProductName", "Neo Control"')
+          rc = rc.replace('Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved.', 'Copyright © 2026 Neo. All rights reserved.')
+          rc_path.write_text(rc, encoding="utf-8")
+
+          cpp_path = pathlib.Path("flutter/windows/runner/main.cpp")
+          cpp = cpp_path.read_text(encoding="utf-8")
+          cpp = cpp.replace('std::wstring app_name = L"RustDesk";', 'std::wstring app_name = L"Neo Control";', 1)
+          cpp_path.write_text(cpp, encoding="utf-8")
+          print("Patched Windows runner branding for Neo Control.")
           PY
 
       - name: Install build runtime
@@ -309,10 +323,19 @@ jobs:
           name: lan-server-macos-arm64
           path: ./bundled-server
 
-      - name: Embed server binaries, ad-hoc sign, and package DMG
+      - name: Embed server binaries, apply Neo Control branding, sign, and package DMG
         shell: bash
         run: |
-          APP="./flutter/build/macos/Build/Products/Release/RustDesk.app"
+          SRC_APP="./flutter/build/macos/Build/Products/Release/RustDesk.app"
+          mkdir -p ./dmg-stage
+          rm -rf "./dmg-stage/Neo Control.app"
+          cp -R "$SRC_APP" "./dmg-stage/Neo Control.app"
+          APP="./dmg-stage/Neo Control.app"
+          PLIST="$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName Neo Control" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleDisplayName" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Neo Control" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :NSHumanReadableCopyright Copyright © 2026 Neo. All rights reserved." "$PLIST"
           mkdir -p "$APP/Contents/Resources/lan-server"
           cp ./bundled-server/hbbs "$APP/Contents/Resources/lan-server/hbbs"
           cp ./bundled-server/hbbr "$APP/Contents/Resources/lan-server/hbbr"
@@ -320,18 +343,16 @@ jobs:
           codesign --force --sign - "$APP/Contents/Resources/lan-server/hbbs"
           codesign --force --sign - "$APP/Contents/Resources/lan-server/hbbr"
           codesign --force --sign - "$APP"
-          mkdir -p ./dmg-stage
-          cp -R "$APP" ./dmg-stage/RustDesk.app
-          ln -s /Applications ./dmg-stage/Applications
-          hdiutil create -volname "RustDesk LAN Controller" -srcfolder ./dmg-stage -ov -format UDZO \
-            "rustdesk-lan-controller-${{ env.VERSION }}-macos-arm64.dmg"
-          ls -lh "rustdesk-lan-controller-${{ env.VERSION }}-macos-arm64.dmg"
+          ln -sfn /Applications ./dmg-stage/Applications
+          hdiutil create -volname "Neo Control" -srcfolder ./dmg-stage -ov -format UDZO \
+            "neo-control-${{ env.VERSION }}-macos-arm64.dmg"
+          ls -lh "neo-control-${{ env.VERSION }}-macos-arm64.dmg"
 
-      - name: Upload macOS arm64 Controller DMG
+      - name: Upload macOS arm64 Neo Control DMG
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdesk-lan-controller-macos-arm64-dmg
-          path: rustdesk-lan-controller-${{ env.VERSION }}-macos-arm64.dmg
+          name: neo-control-macos-arm64-dmg
+          path: neo-control-${{ env.VERSION }}-macos-arm64.dmg
           if-no-files-found: error
 
   build-controller-windows-x64:
@@ -366,7 +387,21 @@ jobs:
 
           text = text.replace(old_server, new_server, 1).replace(old_key, new_key, 1)
           cfg_path.write_text(text, encoding="utf-8")
-          print("Patched libs/hbb_common/src/config.rs for LAN controller mode.")
+          print("Patched libs/hbb_common/src/config.rs for Neo Control.")
+
+          rc_path = pathlib.Path("flutter/windows/runner/Runner.rc")
+          rc = rc_path.read_text(encoding="utf-8")
+          rc = rc.replace('"Purslane Tech Pte. Ltd."', '"Neo"')
+          rc = rc.replace('"RustDesk Remote Desktop"', '"Neo Control"')
+          rc = rc.replace('"ProductName", "RustDesk"', '"ProductName", "Neo Control"')
+          rc = rc.replace('Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved.', 'Copyright © 2026 Neo. All rights reserved.')
+          rc_path.write_text(rc, encoding="utf-8")
+
+          cpp_path = pathlib.Path("flutter/windows/runner/main.cpp")
+          cpp = cpp_path.read_text(encoding="utf-8")
+          cpp = cpp.replace('std::wstring app_name = L"RustDesk";', 'std::wstring app_name = L"Neo Control";', 1)
+          cpp_path.write_text(cpp, encoding="utf-8")
+          print("Patched Windows runner branding for Neo Control.")
           PY
 
       - name: Restore bridge files
@@ -471,18 +506,18 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-lan-controller-${{ env.VERSION }}-x86_64-portable.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/neo-control-${{ env.VERSION }}-x86_64-portable.exe
 
-      - name: Upload Windows x64 Controller EXE
+      - name: Upload Windows x64 Neo Control EXE
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdesk-lan-controller-windows-x64-exe
-          path: ./SignOutput/rustdesk-lan-controller-${{ env.VERSION }}-x86_64-portable.exe
+          name: neo-control-windows-x64-exe
+          path: ./SignOutput/neo-control-${{ env.VERSION }}-x86_64-portable.exe
           if-no-files-found: error
 
-      - name: Upload Windows x64 Controller folder
+      - name: Upload Windows x64 Neo Control folder
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdesk-lan-controller-windows-x64-folder
+          name: neo-control-windows-x64-folder
           path: ./rustdesk/
           if-no-files-found: error

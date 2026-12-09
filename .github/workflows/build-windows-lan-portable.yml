@@ -1,11 +1,6 @@
 name: Build Custom Windows LAN Portable RustDesk
 
 on:
-  push:
-    branches:
-      - lan-portable
-    paths-ignore:
-      - ".github/workflows/build-lan-controller.yml"
   workflow_dispatch:
     inputs:
       server:

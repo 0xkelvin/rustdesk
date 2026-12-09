@@ -4,6 +4,8 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/lan_controller_page.dart';
+import 'package:flutter_hbb/desktop/pages/neo_settings_page.dart';
+import 'package:flutter_hbb/desktop/pages/neo_theme.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -23,15 +25,21 @@ class DesktopTabPage extends StatefulWidget {
       {SettingsTabKey initialPage = SettingsTabKey.general}) {
     try {
       DesktopTabController tabController = Get.find<DesktopTabController>();
+      final isNeoController = bind.mainIsLanControllerMode();
       tabController.add(TabInfo(
           key: kTabLabelSettingPage,
           label: kTabLabelSettingPage,
-          selectedIcon: Icons.build_sharp,
-          unselectedIcon: Icons.build_outlined,
-          page: DesktopSettingPage(
-            key: const ValueKey(kTabLabelSettingPage),
-            initialTabkey: initialPage,
-          )));
+          selectedIcon: isNeoController ? Icons.tune_rounded : Icons.build_sharp,
+          unselectedIcon:
+              isNeoController ? Icons.tune_outlined : Icons.build_outlined,
+          page: isNeoController
+              ? const NeoSettingsPage(
+                  key: ValueKey(kTabLabelSettingPage),
+                )
+              : DesktopSettingPage(
+                  key: const ValueKey(kTabLabelSettingPage),
+                  initialTabkey: initialPage,
+                )));
     } catch (e) {
       debugPrintStack(label: '$e');
     }
@@ -47,7 +55,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
     final isLanController = bind.mainIsLanControllerMode();
     tabController.add(TabInfo(
         key: kTabLabelHomePage,
-        label: isLanController ? 'Controller' : kTabLabelHomePage,
+        label: isLanController ? 'Neo Control' : kTabLabelHomePage,
         selectedIcon: isLanController ? Icons.hub_rounded : Icons.home_sharp,
         unselectedIcon:
             isLanController ? Icons.hub_outlined : Icons.home_outlined,
@@ -98,13 +106,18 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isNeoController = bind.mainIsLanControllerMode();
     final tabWidget = Container(
         child: Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
+            backgroundColor: isNeoController
+                ? NeoPalette.bgChrome
+                : Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
               tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
+                offstage: isNeoController ||
+                    bind.isIncomingOnly() ||
+                    bind.isDisableSettings(),
                 child: ActionIcon(
                   message: 'Settings',
                   icon: IconFont.menu,

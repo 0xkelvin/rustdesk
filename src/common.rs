@@ -2605,6 +2605,7 @@ fn apply_lan_portable_defaults() {
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = fallback_server;
 
     if is_lan_controller {
+        *config::APP_NAME.write().unwrap() = "Neo Control".to_owned();
         let mut defaults = config::DEFAULT_SETTINGS.write().unwrap();
         defaults.insert(
             "custom-rendezvous-server".to_owned(),
